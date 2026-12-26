@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/build-ipa.yml"
       - "README.md"
+      - "patches/**"
 
 permissions:
   contents: read
@@ -25,6 +26,13 @@ jobs:
           repository: Revealer-team/Terminus
           ref: main
           path: upstream
+
+      - name: Apply diagnostic-only target patch
+        run: |
+          set -euo pipefail
+          git -C upstream apply "$GITHUB_WORKSPACE/patches/iphone15,3-24A446-diagnostic-only.patch"
+          git -C upstream diff --check
+          git -C upstream diff -- src/main.m
 
       - name: Show Xcode version
         run: |
