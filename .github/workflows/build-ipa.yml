@@ -1,0 +1,64 @@
+name: Build Terminus IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-ipa.yml"
+      - "README.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout build workspace
+        uses: actions/checkout@v4
+
+      - name: Checkout official Terminus source
+        uses: actions/checkout@v4
+        with:
+          repository: Revealer-team/Terminus
+          ref: main
+          path: upstream
+
+      - name: Show Xcode version
+        run: |
+          xcodebuild -version
+          xcodebuild -list -project upstream/Terminus.xcodeproj
+
+      - name: Build unsigned iOS app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project upstream/Terminus.xcodeproj \
+            -scheme Terminus \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/TerminusDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/TerminusDerivedData/Build/Products/Release-iphoneos/Terminus.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$APP" "$RUNNER_TEMP/ipa/Payload/Terminus.app"
+          (cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/Terminus-unsigned.ipa" Payload)
+          test -s "$GITHUB_WORKSPACE/Terminus-unsigned.ipa"
+          shasum -a 256 "$GITHUB_WORKSPACE/Terminus-unsigned.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Terminus-unsigned-IPA
+          path: Terminus-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
