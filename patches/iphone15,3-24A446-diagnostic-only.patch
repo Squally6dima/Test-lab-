@@ -1,0 +1,27 @@
+diff --git a/src/main.m b/src/main.m
+--- a/src/main.m
++++ b/src/main.m
+@@ -150,6 +150,24 @@
+ - (void)run
+ {
+     if (self.running) return;
++
++    // Diagnostic-only recognition for the user's iPhone 14 Pro Max on
++    // iOS 27.0.1. This is intentionally NOT a KRW target profile.
++    NSString *detectedMachine = [SystemValue("hw.machine") lowercaseString];
++    NSString *detectedBuild = SystemValue("kern.osversion");
++    if ([detectedMachine isEqualToString:@"iphone15,3"] &&
++        [detectedBuild isEqualToString:@"24A446"]) {
++        self.output.text = self.headerText;
++        [self appendStage:@"DEVICE DIAGNOSTICS"];
++        [self append:@"Target detected: iPhone15,3 / 24A446."];
++        [self append:@"Status: UNVERIFIED — no validated KRW profile exists."];
++        [self append:@"Kernel I/O: DISABLED. No KASLR resolution or kernel primitive will be started."];
++        [self.runButton setTitle:@"DIAGNOSTIC ONLY" forState:UIControlStateNormal];
++        self.runButton.enabled = NO;
++        return;
++    }
++
+     self.running = YES;
+     self.runButton.enabled = NO;
+     self.output.text = self.headerText;
