@@ -1,0 +1,80 @@
+name: Analyze iPhone 14 Pro Max offsets (OffsetFinder2)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipsw_url:
+        description: "Direct Apple IPSW URL for iPhone15,3 / build 24A446"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Validate requested firmware
+        env:
+          IPSW_URL: ${{ inputs.ipsw_url }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+          url = os.environ["IPSW_URL"].strip()
+          parsed = urlparse(url)
+          name = parsed.path.rsplit("/", 1)[-1]
+          if parsed.scheme != "https" or parsed.hostname not in {"updates.cdn-apple.com", "appldnld.apple.com"}:
+              raise SystemExit("Provide a direct HTTPS Apple IPSW URL.")
+          if "iPhone15,3" not in name or "24A446" not in name or not name.endswith(".ipsw"):
+              raise SystemExit("Expected an IPSW filename for iPhone15,3 and build 24A446.")
+          print("Validated firmware filename:", name)
+          PY
+
+      - name: Checkout OffsetFinder2 (pinned revision)
+        uses: actions/checkout@v4
+        with:
+          repository: c22dev/OffsetFinder2
+          ref: fc5e8ed065ff9cd209a3bfe817911bf621119136
+          path: OffsetFinder2
+
+      - name: Install analysis dependencies
+        run: |
+          set -euo pipefail
+          brew install blacktop/tap/ipsw
+          python3 -m pip install --user capstone
+
+      - name: Generate static candidate report
+        env:
+          IPSW_URL: ${{ inputs.ipsw_url }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cd "$GITHUB_WORKSPACE/OffsetFinder2"
+          PYTHON=python3 ./run.sh "$IPSW_URL" --device iPhone15,3 --version 27.0.1 --out "$GITHUB_WORKSPACE/output"
+          test -n "$(find "$GITHUB_WORKSPACE/output" -maxdepth 1 -name '*.h' -print -quit)"
+          {
+            echo "# OffsetFinder2 result"
+            echo
+            echo "- Device requested: iPhone15,3 (iPhone 14 Pro Max)"
+            echo "- Build: 24A446 (iOS 27.0.1)"
+            echo "- OffsetFinder2 revision: fc5e8ed065ff9cd209a3bfe817911bf621119136"
+            echo "- Result type: static candidate only"
+            echo "- Hardware carrier validation: NOT VERIFIED"
+            echo "- KRW enablement: NOT INCLUDED"
+            echo
+            echo "Do not copy this candidate into Terminus target_profile.m or enable Kernel I/O on this basis."
+          } > "$GITHUB_WORKSPACE/output/REPORT.md"
+          cat "$GITHUB_WORKSPACE/output/REPORT.md"
+          find "$GITHUB_WORKSPACE/output" -maxdepth 1 -type f -print
+
+      - name: Upload static analysis artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OffsetFinder2-iPhone15,3-24A446-static-candidate
+          path: output/
+          if-no-files-found: error
+          retention-days: 14
