@@ -22,3 +22,11 @@ The workflow checks out the upstream source at build time, builds the `Terminus`
 ## Upstream
 
 https://github.com/Revealer-team/Terminus
+
+
+## iPhone 14 Pro Max diagnostic build
+
+The repository applies a local patch to the official Terminus source during CI.
+For `iPhone15,3 / 24A446`, the app reports the device as **UNVERIFIED** and
+keeps Kernel I/O disabled. This is a diagnostic-only path, not a KRW profile
+and not evidence of kernel compatibility.
