@@ -45,7 +45,9 @@ jobs:
         run: |
           set -euo pipefail
           brew install blacktop/tap/ipsw
-          python3 -m pip install --user capstone
+          python3 -m venv "$RUNNER_TEMP/offsetfinder2-venv"
+          "$RUNNER_TEMP/offsetfinder2-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/offsetfinder2-venv/bin/python" -m pip install capstone
 
       - name: Generate static candidate report
         env:
@@ -54,7 +56,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/output"
           cd "$GITHUB_WORKSPACE/OffsetFinder2"
-          PYTHON=python3 ./run.sh "$IPSW_URL" --device iPhone15,3 --version 27.0.1 --out "$GITHUB_WORKSPACE/output"
+          PYTHON="$RUNNER_TEMP/offsetfinder2-venv/bin/python" ./run.sh "$IPSW_URL" --device iPhone15,3 --version 27.0.1 --out "$GITHUB_WORKSPACE/output"
           test -n "$(find "$GITHUB_WORKSPACE/output" -maxdepth 1 -name '*.h' -print -quit)"
           {
             echo "# OffsetFinder2 result"
