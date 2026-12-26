@@ -1,7 +1,7 @@
 diff --git a/src/main.m b/src/main.m
 --- a/src/main.m
 +++ b/src/main.m
-@@ -150,6 +150,24 @@
+@@ -150,6 +150,23 @@
  - (void)run
  {
      if (self.running) return;
