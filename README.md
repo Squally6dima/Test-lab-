@@ -1,32 +1,52 @@
-# Terminus IPA build workspace
+# Terminus test lab
 
-This repository contains the reproducible GitHub Actions packaging workflow for the **official** [Revealer-team/Terminus](https://github.com/Revealer-team/Terminus) source.
+A separate build and diagnostics workspace for [Revealer-team/Terminus](https://github.com/Revealer-team/Terminus). This repository does not modify the upstream Terminus or Lara-27 repositories.
 
-## Build
+## Workflows
 
-1. Open the **Actions** tab.
+### Build Terminus IPA
+
+1. Open **Actions**.
 2. Select **Build Terminus IPA**.
 3. Choose **Run workflow**.
-4. Download the `Terminus-unsigned-IPA` artifact when the run completes.
+4. Download the `Terminus-unsigned-IPA` artifact.
 
-The workflow checks out the upstream source at build time, builds the `Terminus` Xcode scheme for iOS device, and packages the resulting app as an **unsigned IPA**.
+The workflow checks out the upstream Terminus source, applies the local diagnostic-only patch, builds the iOS app and packages an **unsigned IPA**. The artifact must be signed before normal installation.
 
-## Important compatibility and signing notes
+### Analyze iPhone 14 Pro Max firmware with OffsetFinder2
 
-- This is a build/package workflow, not a guarantee that every iPhone or iOS version is supported.
-- Device and firmware support is determined by the upstream project's own profiles and checks. Unsupported combinations must remain unsupported; this repository does not add fake compatibility profiles or bypass those checks.
-- The artifact is unsigned. It must be signed with a suitable certificate/profile before ordinary installation.
-- A successful compilation does not prove that the kernel read/write functionality works on a particular device.
-- The upstream source and its license remain authoritative. No exploit code is modified in this repository.
+1. Open **Actions**.
+2. Select **Analyze iPhone 14 Pro Max offsets (OffsetFinder2)**.
+3. Choose **Run workflow**.
+4. Paste a direct Apple IPSW URL whose filename identifies `iPhone15,3` and build `24A446`.
+5. Download the `OffsetFinder2-iPhone15,3-24A446-static-candidate` artifact.
 
-## Upstream
+The workflow checks out OffsetFinder2 at a pinned revision, installs its dependencies and runs its static kernelcache/ANE analysis. It uploads the generated header and a report. It does **not** copy generated values into the app, alter Terminus target profiles, or enable Kernel I/O.
 
-https://github.com/Revealer-team/Terminus
+## Current device status
 
+Target under investigation: **iPhone 14 Pro Max — iPhone15,3 — iOS 27.0.1 — build 24A446 — A16**.
 
-## iPhone 14 Pro Max diagnostic build
+- The existing local patch recognizes this exact device/build for diagnostics only.
+- It displays **UNVERIFIED** and disables the RUN TESTS action for this target.
+- OffsetFinder2 documents subtype 6 (A16) as lacking a runtime-validated carrier. A generated profile is therefore a static candidate, not proof of working kernel read/write.
+- Do not treat successful offset generation or IPA compilation as proof of device support.
+- No generated candidate is automatically admitted into Terminus. Hardware carrier admission, read/write proof and cleanup validation remain separate requirements.
 
-The repository applies a local patch to the official Terminus source during CI.
-For `iPhone15,3 / 24A446`, the app reports the device as **UNVERIFIED** and
-keeps Kernel I/O disabled. This is a diagnostic-only path, not a KRW profile
-and not evidence of kernel compatibility.
+See [docs/DEVICE_STATUS.md](docs/DEVICE_STATUS.md) for the recorded compatibility boundary.
+
+## Safety and compatibility
+
+- Terminus support is exact-device and exact-build dependent; an iOS version match alone is insufficient.
+- Unknown or unverified combinations must fail closed.
+- The diagnostic patch is intentionally not a KRW profile and does not attempt KASLR resolution or kernel I/O for `iPhone15,3 / 24A446`.
+- The IPA build is unsigned. A successful build does not prove runtime functionality.
+- Do not install experimental kernel components on a primary device based only on generated offsets.
+
+## Upstream projects and credits
+
+- [Terminus](https://github.com/Revealer-team/Terminus) — original application and kernel research.
+- [OffsetFinder2](https://github.com/c22dev/OffsetFinder2) — static target-profile/ANE offset analysis; author credit: **c22dev**.
+- [@LoberiOS](https://github.com/LoberiOS) — Test-lab integration and diagnostics.
+
+Respect the upstream GPL-3.0 licenses and retain their license and attribution notices.
